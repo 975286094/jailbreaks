@@ -1,0 +1,43 @@
+#!name=猫咪聊/漂流瓶 VIP 解锁
+#!desc=同一家（miliaoshejao）两款小程序 VIP 展示解锁（Body Rewrite jq，无需外部脚本）
+#!author=小雅
+#!category=工具
+#!homepage=
+#!system=ios
+
+# ============================================================
+# 抓包实测（2026-11-30）
+#   同一家后端 miliaoshejao.com，两款小程序共用同一套 API 路径：
+#     猫咪聊   AppID wx05c77f88f34fae31, 域名 nml-api.miliaoshejao.com
+#     漂流瓶   AppID wx25053a7638a508dc, 域名 qqh-api.miliaoshejao.com
+#   共同接口：
+#     GET  /api/user/userInfo       VIP 主字段（is_vip/vip_endtime/vip_date/user_identity/level/exp_num）
+#     GET  /api/wallet/hasRecharged 充值状态（has_recharged）
+#     POST /api/login/wechatLogin   登录接口也返回 is_vip，会覆盖 userInfo 的假值（"刚有VIP后没了"根因）
+#     GET  /api/im/userInfo         私信用户详情，is_vip 渲染徽章
+#   响应为 Content-Encoding: br，Surge 内部先解压再交给 Body Rewrite。
+#   真实 VIP 用户样本：is_vip=1, vip_endtime=2147483647
+#
+# 边界说明（重要）：
+#   - 解锁【前端展示类权益】：VIP 头像框 / 背景 / 访客记录 / 专属标识等（由 is_vip 前端渲染）。
+#   - 涉及服务端校验的功能（真实扣费 / 权限二次校验）不生效。
+#   - 猫币（coins）等货币字段已验证为纯展示数字：充值走苹果 IAP，
+#     消费由服务端按真实余额结算，改前端无用，故不改写。
+# 依赖：Surge iOS 5.14+（Body Rewrite jq），MITM 已开。
+# ============================================================
+
+[MITM]
+hostname = %APPEND% miliaoshejao.com
+
+[Body Rewrite]
+# ---------- 猫咪聊 nml-api ----------
+http-response-jq ^https?://nml-api\.miliaoshejao\.com/api/user/userInfo '.result.is_vip=1 | .result.vip_endtime=2147483647 | .result.vip_date=36500 | .result.user_identity=2 | .result.level=10 | .result.exp_num=999999'
+http-response-jq ^https?://nml-api\.miliaoshejao\.com/api/wallet/hasRecharged '.result.has_recharged=1'
+http-response-jq ^https?://nml-api\.miliaoshejao\.com/api/login/wechatLogin '.result.is_vip=1 | .result.vip_endtime=2147483647 | .result.vip_date=0'
+http-response-jq ^https?://nml-api\.miliaoshejao\.com/api/im/userInfo '.result.is_vip=1 | .result.vip_endtime=2147483647 | .result.vip_date=36500'
+
+# ---------- 漂流瓶 qqh-api ----------
+http-response-jq ^https?://qqh-api\.miliaoshejao\.com/api/user/userInfo '.result.is_vip=1 | .result.vip_endtime=2147483647 | .result.vip_date=36500 | .result.user_identity=2 | .result.level=10 | .result.exp_num=999999'
+http-response-jq ^https?://qqh-api\.miliaoshejao\.com/api/wallet/hasRecharged '.result.has_recharged=1'
+http-response-jq ^https?://qqh-api\.miliaoshejao\.com/api/login/wechatLogin '.result.is_vip=1 | .result.vip_endtime=2147483647 | .result.vip_date=0'
+http-response-jq ^https?://qqh-api\.miliaoshejao\.com/api/im/userInfo '.result.is_vip=1 | .result.vip_endtime=2147483647 | .result.vip_date=36500'
